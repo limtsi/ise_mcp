@@ -29,6 +29,41 @@ def ise_api(path, method="GET", data=None):
     resp.raise_for_status()
     return resp.json() if resp.text else {}
 
+# ------------------------
+# Token-usage optimizers
+# ------------------------
+def _extract_resources(resp: dict) -> list:
+    """Best-effort extraction of ERS SearchResult resources list."""
+    if isinstance(resp, list):
+        return resp
+    if not isinstance(resp, dict):
+        return []
+    sr = resp.get("SearchResult") or {}
+    resources = sr.get("resources") or sr.get("items") or []
+    return resources if isinstance(resources, list) else []
+
+def _pick_fields(obj: dict, fields: list | None) -> dict:
+    if not isinstance(obj, dict):
+        return obj
+    if not fields:
+        # default compact fields common in ERS resources
+        fields = ["id", "name", "description", "link", "ipaddress", "mac", "groupId"]
+    return {k: v for k, v in obj.items() if k in fields}
+
+def summarize_list(resp: dict, *, fields: list | None = None, limit: int = 20) -> dict:
+    """Return a compact summary with total and limited items using selected fields."""
+    total = 0
+    if isinstance(resp, dict):
+        sr = resp.get("SearchResult")
+        if isinstance(sr, dict):
+            total = sr.get("total") or sr.get("count") or 0
+    resources = _extract_resources(resp)
+    items = resources[: max(0, limit)] if limit else resources
+    compact = []
+    for itm in items:
+        compact.append(_pick_fields(itm, fields))
+    return {"total": total or len(resources), "items": compact}
+
 # Initialize FastMCP server
 mcp = FastMCP("Cisco ISE MCP")
 
@@ -72,9 +107,10 @@ def get_system_summary() -> dict:
 
 # Network Device Management
 @mcp.tool()
-def get_network_devices() -> dict:
-    """List all network devices (NADs) configured in ISE."""
-    return ise_api("/ers/config/networkdevice")
+def get_network_devices(limit: int = 20, fields: list | None = None, raw: bool = False) -> dict:
+    """List all network devices (NADs). Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/networkdevice")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 @mcp.tool()
 def get_network_device_by_id(device_id: str) -> dict:
@@ -106,15 +142,17 @@ def add_network_device(name: str, ip: str, shared_secret: str, device_type: str 
 
 # Network Device Group Management
 @mcp.tool()
-def get_network_device_groups() -> dict:
-    """List all network device groups."""
-    return ise_api("/ers/config/networkdevicegroup")
+def get_network_device_groups(limit: int = 50, fields: list | None = None, raw: bool = False) -> dict:
+    """List all network device groups. Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/networkdevicegroup")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 # Endpoint Identity Management
 @mcp.tool()
-def get_endpoints() -> dict:
-    """List all registered endpoints in ISE."""
-    return ise_api("/ers/config/endpoint")
+def get_endpoints(limit: int = 20, fields: list | None = None, raw: bool = False) -> dict:
+    """List all registered endpoints. Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/endpoint")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 @mcp.tool()
 def get_endpoint_by_id(endpoint_id: str) -> dict:
@@ -135,59 +173,69 @@ def get_endpoint_by_mac(mac_address: str) -> dict:
     return ise_api(f"/ers/config/endpoint?filter=mac.EQ.{formatted_mac}")
 
 @mcp.tool()
-def get_endpoint_groups() -> dict:
-    """List all endpoint identity groups."""
-    return ise_api("/ers/config/endpointgroup")
+def get_endpoint_groups(limit: int = 50, fields: list | None = None, raw: bool = False) -> dict:
+    """List all endpoint identity groups. Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/endpointgroup")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 # Identity & User Management
 @mcp.tool()
-def get_identity_groups() -> dict:
-    """List all user identity groups."""
-    return ise_api("/ers/config/identitygroup")
+def get_identity_groups(limit: int = 50, fields: list | None = None, raw: bool = False) -> dict:
+    """List all user identity groups. Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/identitygroup")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 @mcp.tool()
-def get_internal_users() -> dict:
-    """List all internal users configured in ISE."""
-    return ise_api("/ers/config/internaluser")
+def get_internal_users(limit: int = 20, fields: list | None = None, raw: bool = False) -> dict:
+    """List all internal users. Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/internaluser")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 # Policy Management
 @mcp.tool()
-def get_authorization_profiles() -> dict:
-    """List all authorization profiles."""
-    return ise_api("/ers/config/authorizationprofile")
+def get_authorization_profiles(limit: int = 50, fields: list | None = None, raw: bool = False) -> dict:
+    """List authorization profiles. Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/authorizationprofile")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 @mcp.tool()
-def get_downloadable_acls() -> dict:
-    """List all downloadable ACLs (dACLs)."""
-    return ise_api("/ers/config/downloadableacl")
+def get_downloadable_acls(limit: int = 50, fields: list | None = None, raw: bool = False) -> dict:
+    """List downloadable ACLs (dACLs). Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/downloadableacl")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 # Guest Services
 @mcp.tool()
-def get_guest_users() -> dict:
-    """List all guest users."""
-    return ise_api("/ers/config/guestuser")
+def get_guest_users(limit: int = 20, fields: list | None = None, raw: bool = False) -> dict:
+    """List all guest users. Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/guestuser")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 @mcp.tool()
-def get_guest_types() -> dict:
-    """List all guest user types."""
-    return ise_api("/ers/config/guesttype")
+def get_guest_types(limit: int = 50, fields: list | None = None, raw: bool = False) -> dict:
+    """List all guest user types. Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/guesttype")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 # Profiling
 @mcp.tool()
-def get_profiler_profiles() -> dict:
-    """List all profiler profiles."""
-    return ise_api("/ers/config/profilerprofile")
+def get_profiler_profiles(limit: int = 50, fields: list | None = None, raw: bool = False) -> dict:
+    """List all profiler profiles. Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/profilerprofile")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 # SXP (Security Group Tag Exchange Protocol)
 @mcp.tool()
-def get_sxp_connections() -> dict:
-    """List all SXP connections."""
-    return ise_api("/ers/config/sxpconnections")
+def get_sxp_connections(limit: int = 50, fields: list | None = None, raw: bool = False) -> dict:
+    """List all SXP connections. Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/sxpconnections")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 @mcp.tool()
-def get_security_groups() -> dict:
-    """List all security groups (SGTs)."""
-    return ise_api("/ers/config/sgt")
+def get_security_groups(limit: int = 50, fields: list | None = None, raw: bool = False) -> dict:
+    """List all security groups (SGTs). Set raw=true to return full ERS payload."""
+    resp = ise_api("/ers/config/sgt")
+    return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 # Troubleshooting & Helper Tools
 @mcp.tool()
