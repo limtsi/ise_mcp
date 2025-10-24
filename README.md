@@ -211,10 +211,16 @@ ISE_MCP/
 - `requests` - HTTP client for ISE API calls
 - `pyyaml` - YAML configuration file parsing
 
-## 🎯 24 Available Tools
+## 🎯 55+ Available Tools
 
 | Category | Tools | Description |
 |----------|-------|-------------|
+| **Zero Trust & Access Control (NEW)** | **33** | **Session monitoring, SGT/SGACL/Matrix management, IP-SGT mappings** |
+| Session Monitoring | 8 | Active sessions, profiled endpoints, authentication status |
+| SGT Management | 8 | Create, update, delete, search Security Group Tags |
+| SGACL Management | 6 | Define and manage Security Group ACLs |
+| TrustSec Policy Matrix | 7 | Egress matrix cell CRUD and default policies |
+| IP-SGT Mappings | 4 | Map non-802.1X devices to trust zones |
 | System & Health | 3 | Health, nodes, system summary |
 | Network Devices | 5 | List, search, add, get details |
 | Endpoints | 5 | List, search by MAC/group, get details |
@@ -235,8 +241,10 @@ Works with:
 ## 🎉 Status
 
 ✅ Production Ready  
-✅ 24 Tools Implemented  
+✅ 55+ Tools Implemented (24 Legacy + 33 Zero Trust)  
+✅ Zero Trust MVP Ready (v2.0)  
 ✅ Comprehensive ISE Coverage  
+✅ Token-Optimized for LLMs  
 ✅ Troubleshooting Guide Included
 
 ## 📖 Documentation
@@ -251,6 +259,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-**Version**: 1.0  
-**Last Updated**: October 23, 2025  
+**Version**: 2.0 (Zero Trust MVP)  
+**Last Updated**: October 24, 2025  
 **Author**: JW
