@@ -1,4 +1,30 @@
 # Cisco ISE MCP Server
+[![Zero Trust](https://img.shields.io/badge/Zero%20Trust-MVP%20Ready-blueviolet.svg)](https://developer.cisco.com/docs/identity-services-engine/latest/5g-openapi/)
+
+## 🛡️ Zero Trust & Dynamic Access Control (NEW in v2.0)
+
+**This MCP server now supports full Zero Trust segmentation and dynamic access control, powered by Cisco ISE TrustSec APIs.**
+
+### 🔥 New Capabilities (MVP)
+
+- **Session Monitoring (8 tools):** Real-time visibility into active sessions, endpoints, authentication status, and SGT-based searches
+- **SGT Management (8 tools):** Create, update, delete, and search Security Group Tags (trust zones)
+- **SGACL Management (6 tools):** Define, update, and delete Security Group ACLs for granular access control
+- **TrustSec Policy Matrix (7 tools):** Enforce who can access what with egress matrix cell management
+- **IP-SGT Mappings (4 tools):** Map non-802.1X devices to trust zones for full coverage
+
+### 🚀 Demo Scenarios You Can Run
+
+1. **Contractor Access Control:** Instantly segment external users/devices with SGTs and restrict access via SGACLs
+2. **PCI DSS Compliance:** Isolate payment systems and enforce audit-ready access policies
+3. **IoT Device Isolation:** Quarantine or micro-segment IoT endpoints with dynamic SGT assignment
+4. **Incident Response:** Automate 30-second quarantine of compromised users/devices using matrix cell updates
+5. **BYOD Segmentation:** Separate personal devices from corporate assets with policy-based controls
+6. **Multi-tier App Segmentation:** Enforce least-privilege access between app tiers using TrustSec matrix
+
+**All new tools use token-optimized patterns (`limit`, `fields`, `raw`) for efficient LLM integration.**
+
+See below for legacy features and full API coverage.
 
 ![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![FastMCP](https://img.shields.io/badge/FastMCP-2.12.5-green.svg)
