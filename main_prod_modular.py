@@ -20,6 +20,7 @@ mcp = FastMCP("Cisco ISE MCP - Production")
 try:
     from tools import trustsec_tools
     from tools import pxgrid_aci_integration
+    from tools import sxp_tools
     
     # Register tool modules
     logger.info("Registering TrustSec tools...")
@@ -27,6 +28,9 @@ try:
     
     logger.info("Registering pxGrid and ACI integration tools...")
     pxgrid_aci_integration.register_pxgrid_aci_tools(mcp)
+    
+    logger.info("Registering SXP tools...")
+    sxp_tools.register_sxp_tools(mcp)
     
     logger.info("All tool modules registered successfully")
     
@@ -267,5 +271,4 @@ async def get_troubleshooting_guide() -> dict:
 
 if __name__ == "__main__":
     logger.info("Starting Cisco ISE MCP Server (Production)...")
-    logger.info(f"Total tools registered: {len(mcp.list_tools())}")
     mcp.run()
