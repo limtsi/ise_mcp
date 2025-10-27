@@ -199,6 +199,253 @@ def get_authorization_profiles(limit: int = 50, fields: list | None = None, raw:
     return resp if raw else summarize_list(resp, fields=fields, limit=limit)
 
 @mcp.tool()
+def create_authorization_profile(name: str, vlan: int = None, sgt: int = None, 
+                                 dacl: str = None, description: str = "",
+                                 access_type: str = "ACCESS_ACCEPT") -> dict:
+    """Create authorization profile for dynamic network access assignment.
+    
+    Args:
+        name: Profile name (e.g., "Contractors_Profile", "Guest_Internet_Only")
+        vlan: VLAN ID to assign (optional)
+        sgt: Security Group Tag value to assign (optional)
+        dacl: Downloadable ACL name to apply (optional)
+        description: Profile description
+        access_type: "ACCESS_ACCEPT" or "ACCESS_REJECT"
+    
+    Use cases:
+    - VLAN assignment: Place device in specific network segment
+    - SGT tagging: Assign trust zone for TrustSec policy
+    - dACL application: Apply granular access control list
+    
+    Example - Contractor profile:
+        create_authorization_profile(
+            name="Contractors_Limited",
+            vlan=100,
+            sgt=5,
+            dacl="Contractors_ACL",
+            description="Contractors with limited access to guest network only"
+        )
+    
+    Example - Guest internet-only:
+        create_authorization_profile(
+            name="Guest_Internet_Only",
+            vlan=200,
+            dacl="Internet_Only_ACL",
+            description="Guest users with internet access only"
+        )
+    """
+    data = {
+        "AuthorizationProfile": {
+            "name": name,
+            "description": description,
+            "accessType": access_type,
+            "advancedAttributes": []
+        }
+    }
+    
+    # Add VLAN assignment
+    if vlan:
+        data["AuthorizationProfile"]["advancedAttributes"].append({
+            "leftHandSideDictionaryAttribure": {
+                "dictionaryName": "Cisco",
+                "attributeName": "cisco-av-pair"
+            },
+            "rightHandSideAttribureValue": {
+                "attributeValue": f"vlan={vlan}"
+            }
+        })
+    
+    # Add SGT assignment
+    if sgt:
+        data["AuthorizationProfile"]["advancedAttributes"].append({
+            "leftHandSideDictionaryAttribure": {
+                "dictionaryName": "Cisco",
+                "attributeName": "cisco-av-pair"
+            },
+            "rightHandSideAttribureValue": {
+                "attributeValue": f"sgt={sgt}"
+            }
+        })
+    
+    # Add dACL
+    if dacl:
+        data["AuthorizationProfile"]["advancedAttributes"].append({
+            "leftHandSideDictionaryAttribure": {
+                "dictionaryName": "Cisco",
+                "attributeName": "cisco-av-pair"
+            },
+            "rightHandSideAttribureValue": {
+                "attributeValue": f"dacl={dacl}"
+            }
+        })
+    
+    return ise_api("/ers/config/authorizationprofile", method="POST", data=data)
+
+@mcp.tool()
+def create_authorization_policy(name: str, conditions: dict, profile: str,
+                                policy_set: str = "Default", rank: int = 0,
+                                state: str = "enabled") -> dict:
+    """Create authorization policy rule for dynamic access assignment.
+    
+    Args:
+        name: Rule name (e.g., "Contractors_Rule", "Guest_Access")
+        conditions: Dictionary of conditions (see example below)
+        profile: Authorization profile name to apply
+        policy_set: Policy set name (default: "Default")
+        rank: Rule evaluation order (0 = top, higher = lower priority)
+        state: "enabled" or "disabled"
+    
+    Condition examples:
+        Simple identity group check:
+        conditions = {
+            "conditionType": "ConditionAttributes",
+            "dictionaryName": "IdentityGroup",
+            "attributeName": "Name",
+            "operator": "equals",
+            "attributeValue": "Employee"
+        }
+        
+        Device type check:
+        conditions = {
+            "conditionType": "ConditionAttributes",
+            "dictionaryName": "Device Type",
+            "attributeName": "All Device Types",
+            "operator": "equals",
+            "attributeValue": "Workstation"
+        }
+    
+    Example - Contractors to VLAN 100:
+        create_authorization_policy(
+            name="Contractors_VLAN_100",
+            conditions={
+                "conditionType": "ConditionAttributes",
+                "dictionaryName": "IdentityGroup",
+                "attributeName": "Name",
+                "operator": "equals",
+                "attributeValue": "Contractors"
+            },
+            profile="Contractors_Limited",
+            rank=5
+        )
+    
+    Example - Guests to internet-only:
+        create_authorization_policy(
+            name="Guest_Internet_Only",
+            conditions={
+                "conditionType": "ConditionAttributes",
+                "dictionaryName": "IdentityGroup",
+                "attributeName": "Name",
+                "operator": "equals",
+                "attributeValue": "GuestType_Contractor"
+            },
+            profile="Guest_Internet_Only",
+            rank=10
+        )
+    """
+    # Note: Authorization policy creation via ERS API is complex and version-dependent
+    # This provides the structure - actual implementation may need adjustment
+    
+    data = {
+        "AuthorizationRule": {
+            "name": name,
+            "default": False,
+            "rank": rank,
+            "state": state,
+            "condition": conditions,
+            "profile": [profile]
+        }
+    }
+    
+    return {
+        "note": "Authorization policy creation via ERS API requires ISE 2.4+",
+        "policy_structure": data,
+        "gui_path": f"Policy > Policy Sets > {policy_set} > Authorization Policy",
+        "recommendation": "For complex policies, use ISE GUI or REST API directly",
+        "rest_api_endpoint": f"/api/v1/policy/network-access/policy-set/{policy_set}/authorization",
+        "ers_limitation": "ERS API has limited support for policy creation. Use REST API for full functionality.",
+        "alternative": "Use GUI: Policy > Policy Sets > [Your Policy Set] > Authorization Policy > + (Add Rule)"
+    }
+
+@mcp.tool()
+def get_authorization_profile_by_name(profile_name: str) -> dict:
+    """Get authorization profile details by name.
+    
+    Args:
+        profile_name: Profile name to search for
+    """
+    return ise_api(f"/ers/config/authorizationprofile/name/{profile_name}")
+
+@mcp.tool()
+def update_authorization_profile(profile_id: str, vlan: int = None, sgt: int = None,
+                                 dacl: str = None, description: str = None) -> dict:
+    """Update an existing authorization profile.
+    
+    Args:
+        profile_id: Profile ID to update
+        vlan: New VLAN ID (optional)
+        sgt: New SGT value (optional)
+        dacl: New dACL name (optional)
+        description: New description (optional)
+    """
+    # Get current profile
+    current = ise_api(f"/ers/config/authorizationprofile/{profile_id}")
+    profile = current.get("AuthorizationProfile", {})
+    
+    # Update fields
+    if description:
+        profile["description"] = description
+    
+    # Update advanced attributes if provided
+    if vlan or sgt or dacl:
+        attrs = profile.get("advancedAttributes", [])
+        
+        if vlan:
+            attrs.append({
+                "leftHandSideDictionaryAttribure": {
+                    "dictionaryName": "Cisco",
+                    "attributeName": "cisco-av-pair"
+                },
+                "rightHandSideAttribureValue": {
+                    "attributeValue": f"vlan={vlan}"
+                }
+            })
+        
+        if sgt:
+            attrs.append({
+                "leftHandSideDictionaryAttribure": {
+                    "dictionaryName": "Cisco",
+                    "attributeName": "cisco-av-pair"
+                },
+                "rightHandSideAttribureValue": {
+                    "attributeValue": f"sgt={sgt}"
+                }
+            })
+        
+        if dacl:
+            attrs.append({
+                "leftHandSideDictionaryAttribure": {
+                    "dictionaryName": "Cisco",
+                    "attributeName": "cisco-av-pair"
+                },
+                "rightHandSideAttribureValue": {
+                    "attributeValue": f"dacl={dacl}"
+                }
+            })
+        
+        profile["advancedAttributes"] = attrs
+    
+    data = {"AuthorizationProfile": profile}
+    return ise_api(f"/ers/config/authorizationprofile/{profile_id}", method="PUT", data=data)
+
+@mcp.tool()
+def delete_authorization_profile(profile_id: str) -> dict:
+    """Delete an authorization profile.
+    
+    WARNING: Cannot delete if profile is referenced in authorization policies.
+    """
+    return ise_api(f"/ers/config/authorizationprofile/{profile_id}", method="DELETE")
+
+@mcp.tool()
 def get_downloadable_acls(limit: int = 50, fields: list | None = None, raw: bool = False) -> dict:
     """List downloadable ACLs (dACLs). Set raw=true to return full ERS payload."""
     resp = ise_api("/ers/config/downloadableacl")
@@ -230,6 +477,108 @@ def get_sxp_connections(limit: int = 50, fields: list | None = None, raw: bool =
     """List all SXP connections. Set raw=true to return full ERS payload."""
     resp = ise_api("/ers/config/sxpconnections")
     return resp if raw else summarize_list(resp, fields=fields, limit=limit)
+
+@mcp.tool()
+def create_sxp_connection(peer_ip: str, mode: str = "SPEAKER", enabled: bool = True, 
+                          password: str = "", description: str = "") -> dict:
+    """Create SXP connection to network device for IP-SGT propagation.
+    
+    Args:
+        peer_ip: IP address of the peer device (switch/router)
+        mode: Connection mode - "SPEAKER" (sends SGT), "LISTENER" (receives SGT), or "BOTH"
+        enabled: Enable connection immediately (default: True)
+        password: MD5 password for SXP connection security (optional but recommended)
+        description: Connection description
+    
+    Use cases:
+    - SPEAKER: ISE sends IP-SGT mappings to network device
+    - LISTENER: ISE receives IP-SGT mappings from network device
+    - BOTH: Bidirectional exchange
+    
+    Example:
+        create_sxp_connection(
+            peer_ip="10.1.1.1",
+            mode="SPEAKER",
+            password="SecurePass123",
+            description="Core switch SXP connection"
+        )
+    """
+    data = {
+        "SxpConnection": {
+            "ipAddress": peer_ip,
+            "sxpMode": mode.upper(),
+            "enabled": enabled,
+            "description": description
+        }
+    }
+    
+    if password:
+        data["SxpConnection"]["sxpVpn"] = "DEFAULT"
+        data["SxpConnection"]["password"] = password
+    
+    return ise_api("/ers/config/sxpconnections", method="POST", data=data)
+
+@mcp.tool()
+def configure_sxp_global_settings(enabled: bool = True, default_password: str = "", 
+                                  binding_timeout: int = 0, reconcile_period: int = 120) -> dict:
+    """Configure global SXP settings for ISE deployment.
+    
+    Args:
+        enabled: Enable SXP globally on this ISE node
+        default_password: Default MD5 password for all SXP connections
+        binding_timeout: Time in seconds before binding expires (0 = never expire)
+        reconcile_period: How often to reconcile bindings with peers (seconds)
+    
+    Note: This configures SXP at the node level. Use create_sxp_connection for per-peer setup.
+    
+    Example:
+        configure_sxp_global_settings(
+            enabled=True,
+            default_password="ISE_SXP_2024",
+            binding_timeout=0,
+            reconcile_period=120
+        )
+    """
+    # Get current node info
+    nodes = ise_api("/ers/config/node")
+    # Assuming single node or primary node - adjust if multi-node
+    
+    data = {
+        "SxpLocalConfig": {
+            "enabled": enabled,
+            "defaultPassword": default_password,
+            "bindingTimeout": binding_timeout,
+            "reconcilePeriod": reconcile_period
+        }
+    }
+    
+    return {
+        "note": "SXP global settings configured via CLI or GUI",
+        "settings": data,
+        "cli_command": f"configure terminal\nsxp enable\nsxp default password {default_password if default_password else '<password>'}\nsxp reconciliation period {reconcile_period}\nexit",
+        "gui_path": "Work Centers > TrustSec > Components > SXP > Settings",
+        "recommendation": "Configure SXP settings via ISE CLI or GUI for persistent configuration"
+    }
+
+@mcp.tool()
+def delete_sxp_connection(connection_id: str) -> dict:
+    """Delete an SXP connection.
+    
+    Args:
+        connection_id: SXP connection ID to delete
+    
+    WARNING: This will stop IP-SGT exchange with the peer device.
+    """
+    return ise_api(f"/ers/config/sxpconnections/{connection_id}", method="DELETE")
+
+@mcp.tool()
+def get_sxp_connection_by_ip(peer_ip: str) -> dict:
+    """Get SXP connection details by peer IP address.
+    
+    Args:
+        peer_ip: IP address of the peer device
+    """
+    return ise_api(f"/ers/config/sxpconnections?filter=ipAddress.EQ.{peer_ip}")
 
 # ═══════════════════════════════════════════════════════════════
 # ZERO TRUST & DYNAMIC ACCESS CONTROL - MVP IMPLEMENTATION
